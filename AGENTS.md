@@ -98,6 +98,7 @@ When driving the pipeline from Claude Desktop via `mcp_server.py`:
 - `generate_panel(spec, output_dir?)` — renders a single panel PNG (with dialogue if provided) and returns `{"ok": true, "panel_id", "path", "width", "height", "seed"}` or `{"ok": false, "error"}`.
 - `generate_page(spec, output_dir?, font?)` — renders all panels and assembles `page.png`, returning `{"ok": true, "title", "page_path", "panel_paths", "panel_count"}` or `{"ok": false, "error"}`.
 - Always inspect `"ok"` before assuming generation succeeded; surface `"error"` directly to the user if ComfyUI is down or a checkpoint/custom node is missing.
+- **WSL2 Ubuntu paths:** when `mcp_server.py` runs inside WSL2 Ubuntu (launched from Windows Claude Desktop via `wsl.exe`), pass Linux paths for `output_dir`, `character_ref.image`, `controlnet.image`, and `font` (Windows fonts are available under `/mnt/c/Windows/Fonts/`, e.g. `/mnt/c/Windows/Fonts/comicbd.ttf`).
 
 ---
 

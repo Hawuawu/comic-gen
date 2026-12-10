@@ -51,6 +51,8 @@ page_spec.json ──(CLI)────────▶ generate_page.py ──▶
    python main.py --listen 127.0.0.1 --port 8188
    ```
 
+> **WSL2 Ubuntu tip:** Install the standard NVIDIA driver on **Windows** (do not install a Linux GPU driver inside WSL) and verify GPU passthrough with `nvidia-smi` inside Ubuntu. Keep `ComfyUI/` and `comic-gen/` on the Linux filesystem (e.g. `~/ComfyUI`, `~/comic-gen`), not under `/mnt/c/`, so multi-GB checkpoints load at full NVMe speed.
+
 ---
 
 ## 2. Recommended Checkpoints (Illustrious-XL / NoobAI-XL)
@@ -111,7 +113,7 @@ ComfyUI/models/
 ```bash
 git clone https://github.com/Hawuawu/comic-gen.git
 cd comic-gen
-python -m venv .venv
+python3 -m venv .venv              # Ubuntu/WSL: sudo apt install -y python3-venv if missing
 source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
@@ -150,7 +152,7 @@ Render all panels and assemble `output/page.png` plus `output/panel_01.png` ... 
 ```bash
 python generate_page.py page_spec.example.json \
   --output-dir output/page_01 \
-  --font /path/to/your-comic-font.ttf
+  --font /mnt/c/Windows/Fonts/comicbd.ttf   # or any Linux .ttf, e.g. /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
 ```
 
 ---
@@ -161,6 +163,37 @@ Add the following entry to your `claude_desktop_config.json`:
 
 - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 - **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+
+### Windows Claude Desktop + WSL2 Ubuntu (recommended on WSL)
+
+Claude Desktop runs on Windows, so launch the MCP server inside Ubuntu via `wsl.exe` (passing env vars through `env` because Windows `env` blocks are not forwarded into WSL by default):
+
+```json
+{
+  "mcpServers": {
+    "comic-gen": {
+      "command": "wsl.exe",
+      "args": [
+        "-d", "Ubuntu",
+        "--",
+        "env",
+        "COMFYUI_HOST=127.0.0.1",
+        "COMFYUI_PORT=8188",
+        "COMFYUI_OUTPUT_DIR=/home/<your-user>/comic-output",
+        "/home/<your-user>/comic-gen/.venv/bin/python",
+        "/home/<your-user>/comic-gen/mcp_server.py"
+      ]
+    }
+  }
+}
+```
+
+> **WSL2 networking:**
+> - If **both ComfyUI and `comic-gen` run in WSL2 Ubuntu**, `COMFYUI_HOST=127.0.0.1` works out of the box (and `http://127.0.0.1:8188` is also reachable from your Windows browser).
+> - If **ComfyUI runs natively on Windows** while `comic-gen` runs in WSL2, start ComfyUI with `--listen 0.0.0.0` and either enable `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig` (to keep `127.0.0.1`) or set `COMFYUI_HOST` to your Windows host IP (`ip route show | awk '/default/ {print $3}'`).
+> - Generated images saved inside WSL are browsable in Windows Explorer at `\\wsl.localhost\Ubuntu\home\<your-user>\comic-output` (or set `COMFYUI_OUTPUT_DIR=/mnt/c/Users/<WinUser>/Pictures/comics`).
+
+### Native Linux / macOS / Windows
 
 ```json
 {
@@ -178,7 +211,7 @@ Add the following entry to your `claude_desktop_config.json`:
 }
 ```
 
-> On Windows, point `"command"` to `C:\\path\\to\\comic-gen\\.venv\\Scripts\\python.exe`.
+> On native Windows (without WSL), point `"command"` to `C:\\path\\to\\comic-gen\\.venv\\Scripts\\python.exe`.
 
 Restart Claude Desktop. Claude will have access to two tools:
 
