@@ -1,7 +1,7 @@
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
-from comic_gen.bubbles import load_font, render_dialogue
+from comic_gen.bubbles import _measure_lines, load_font, render_dialogue
 from comic_gen.layout import assemble_page, compute_panel_rects
 from comic_gen.models import DialogueItem, LayoutSpec, PanelSpec
 
@@ -63,3 +63,17 @@ def test_assemble_page_draws_all_panels():
 
     with pytest.raises(ValueError, match="Expected 3"):
         assemble_page(imgs[:2], panels, layout)
+
+
+@pytest.mark.parametrize("text", ["Gypsy jogging quietly, yep.", "ASHENVALE. THE HUNT.", "clean."])
+def test_measured_line_height_covers_drawn_glyphs(text):
+    """Regression: bubbles were sized from ink height, so glyphs drawn from the ascender line overflowed."""
+    font = load_font(None, size=40)
+    if not isinstance(font, ImageFont.FreeTypeFont):
+        pytest.skip("needs a TrueType font")
+    draw = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    width, total, line_h = _measure_lines([text], font, draw)
+    left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
+    assert bottom <= line_h
+    assert total >= bottom
+    assert width >= right

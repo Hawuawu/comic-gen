@@ -65,14 +65,22 @@ def _measure_lines(
     draw: ImageDraw.ImageDraw,
     line_spacing: int = 6,
 ) -> tuple[int, int, int]:
-    """Return (max_line_width, total_height, line_height) for wrapped text lines."""
+    """Return (max_line_width, total_height, line_height) for wrapped text lines.
+
+    Line height comes from the font's full ascent + descent rather than each line's ink box, because
+    ``draw.text`` positions text from the ascender line: ink-only heights ignore the space above the
+    glyphs and below the baseline, so descenders (g, p, y, ',') would overflow the bubble.
+    """
     widths: list[int] = []
-    heights: list[int] = []
+    bottoms: list[int] = []
     for line in lines:
         bbox = draw.textbbox((0, 0), line, font=font)
-        widths.append(int(bbox[2] - bbox[0]))
-        heights.append(int(bbox[3] - bbox[1]))
-    line_height = max(heights, default=16)
+        widths.append(int(bbox[2]))
+        bottoms.append(int(bbox[3]))
+    if isinstance(font, ImageFont.FreeTypeFont):
+        ascent, descent = font.getmetrics()
+        bottoms.append(ascent + descent)
+    line_height = max(bottoms, default=16)
     total_height = line_height * len(lines) + line_spacing * max(0, len(lines) - 1)
     return max(widths, default=0), total_height, line_height
 
