@@ -1,0 +1,140 @@
+{
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "{{CHECKPOINT}}"
+    },
+    "_meta": {
+      "title": "Load Checkpoint"
+    }
+  },
+  "2": {
+    "class_type": "LoraLoader",
+    "inputs": {
+      "model": ["1", 0],
+      "clip": ["1", 1],
+      "lora_name": "{{LORA_NAME}}",
+      "strength_model": "{{LORA_STRENGTH}}",
+      "strength_clip": "{{LORA_CLIP_STRENGTH}}"
+    },
+    "_meta": {
+      "title": "Style / Character LoRA (optional)"
+    }
+  },
+  "3": {
+    "class_type": "CLIPSetLastLayer",
+    "inputs": {
+      "clip": ["2", 1],
+      "stop_at_clip_layer": "{{CLIP_SKIP}}"
+    },
+    "_meta": {
+      "title": "CLIP Skip"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "{{PROMPT}}",
+      "clip": ["3", 0]
+    },
+    "_meta": {
+      "title": "Positive Prompt (region only)"
+    }
+  },
+  "5": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "{{NEGATIVE_PROMPT}}",
+      "clip": ["3", 0]
+    },
+    "_meta": {
+      "title": "Negative Prompt"
+    }
+  },
+  "6": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "{{INPAINT_IMAGE}}"
+    },
+    "_meta": {
+      "title": "Panel + Mask (transparent pixels are repainted)"
+    }
+  },
+  "7": {
+    "class_type": "GrowMask",
+    "inputs": {
+      "mask": ["6", 1],
+      "expand": "{{INPAINT_GROW}}",
+      "tapered_corners": true
+    },
+    "_meta": {
+      "title": "Grow Mask"
+    }
+  },
+  "8": {
+    "class_type": "InpaintModelConditioning",
+    "inputs": {
+      "positive": ["4", 0],
+      "negative": ["5", 0],
+      "vae": ["1", 2],
+      "pixels": ["6", 0],
+      "mask": ["7", 0],
+      "noise_mask": true
+    },
+    "_meta": {
+      "title": "Inpaint Conditioning"
+    }
+  },
+  "11": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": ["2", 0],
+      "positive": ["8", 0],
+      "negative": ["8", 1],
+      "latent_image": ["8", 2],
+      "seed": "{{SEED}}",
+      "steps": "{{STEPS}}",
+      "cfg": "{{CFG}}",
+      "sampler_name": "{{SAMPLER}}",
+      "scheduler": "{{SCHEDULER}}",
+      "denoise": "{{INPAINT_DENOISE}}"
+    },
+    "_meta": {
+      "title": "KSampler (Inpaint)"
+    }
+  },
+  "12": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["11", 0],
+      "vae": ["1", 2]
+    },
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "14": {
+    "class_type": "ImageCompositeMasked",
+    "inputs": {
+      "destination": ["6", 0],
+      "source": ["12", 0],
+      "x": 0,
+      "y": 0,
+      "resize_source": false,
+      "mask": ["7", 0]
+    },
+    "_meta": {
+      "title": "Paste Repainted Region Back"
+    }
+  },
+  "13": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["14", 0],
+      "filename_prefix": "{{OUTPUT_PREFIX}}"
+    },
+    "_meta": {
+      "title": "Save Inpainted Panel"
+    }
+  }
+}

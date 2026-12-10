@@ -84,6 +84,8 @@ Full working example: [`page_spec.example.json`](page_spec.example.json).
 - **Prefer built-in Danbooru tags over LoRAs for franchise subjects** (e.g. `night elf (warcraft)`, `purple skin`, `long pointy ears`); Illustrious/NoobAI already know many of them. Only reach for a LoRA (Illustrious base; Pony/SD 1.5 LoRAs are incompatible) when tags fall short, and include its trigger word in `tags`.
 - **One LoRA per panel**: the workflows have a single `LoraLoader` slot. In multi-character panels, apply the LoRA for the subject tags can't capture and lower its `strength` (~0.6) so it doesn't bleed onto the other character.
 - **Check which checkpoints are actually installed** (`ComfyUI/models/checkpoints/`) before writing `"checkpoint"`; don't assume the example's `illustriousXL_v01.safetensors` exists.
+- **Fix details with `inpaint` passes instead of re-rolling seeds** (see README "Fixing details with inpaint passes"). Render the base, overlay a 10% grid on `<panel_id>.png` to read off fractional coordinates, then add a `region` pass. Use `denoise: 1.0` to add or swap an object and `no humans` (plus a panel `negative_prompt` with `human, person`) when repainting an animal's body parts.
+- **Keep one character per panel when possible**: IPAdapter `character_ref` applies to the whole panel, so two-character shots drift. Put the second character off-panel (a caption or bubble) or add them with an inpaint pass.
 - **Never bake dialogue into the image prompt.** Keep `"text"` in `negative_prompt` and put all spoken lines, thoughts, and narration in `panel.dialogue` so Pillow renders crisp, readable lettering.
 
 ### Dialogue & lettering rules

@@ -6,6 +6,7 @@ import argparse
 import io
 import json
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,8 +14,9 @@ from typing import Any
 from PIL import Image
 
 from comfy_client import ComfyUIClient, ComfyUIConfig, ComfyUIError, ProgressCallback
+from comic_gen.inpaint import build_inpaint_input, build_mask
 from comic_gen.layout import assemble_page
-from comic_gen.models import PageSpec, PanelSpec
+from comic_gen.models import InpaintSpec, PageSpec, PanelSpec
 from comic_gen.workflow import load_workflow_template, render_workflow
 
 
@@ -50,14 +52,64 @@ def build_panel_workflow(
     template = load_workflow_template(template_name)
 
     style_tags = page.style_tags if page else ()
+    params = _shared_params(panel, page)
+    params.update(
+        {
+            "PROMPT": panel.build_prompt(style_tags),
+            "WIDTH": panel.width,
+            "HEIGHT": panel.height,
+            "OUTPUT_PREFIX": panel.panel_id,
+        }
+    )
+
+    if panel.character_ref is not None:
+        params["IPADAPTER_IMAGE"] = ipadapter_image or panel.character_ref.image
+        params["IPADAPTER_WEIGHT"] = panel.character_ref.weight
+        if panel.character_ref.model:
+            params["IPADAPTER_MODEL"] = panel.character_ref.model
+        if panel.character_ref.clip_vision:
+            params["CLIP_VISION_MODEL"] = panel.character_ref.clip_vision
+
+    if panel.controlnet is not None:
+        params["CONTROLNET_IMAGE"] = controlnet_image or panel.controlnet.image
+        params["CONTROLNET_MODEL"] = panel.controlnet.model
+        params["CONTROLNET_STRENGTH"] = panel.controlnet.strength
+        params["CONTROLNET_START"] = panel.controlnet.start_percent
+        params["CONTROLNET_END"] = panel.controlnet.end_percent
+
+    return render_workflow(template, params)
+
+
+def build_inpaint_workflow(
+    panel: PanelSpec,
+    step: InpaintSpec,
+    *,
+    page: PageSpec | None = None,
+    inpaint_image: str = "",
+    index: int = 0,
+) -> dict[str, Any]:
+    """Render the inpaint workflow that repaints one masked region of an already-generated panel."""
+    style_tags = page.style_tags if page else ()
+    params = _shared_params(panel, page)
+    params.update(
+        {
+            "PROMPT": step.build_prompt(style_tags),
+            "SEED": step.seed if step.seed is not None else panel.seed + 1000 + index,
+            "INPAINT_IMAGE": inpaint_image,
+            "INPAINT_DENOISE": step.denoise,
+            "INPAINT_GROW": step.grow,
+            "OUTPUT_PREFIX": f"{panel.panel_id}_inpaint{index + 1}",
+        }
+    )
+    return render_workflow(load_workflow_template("inpaint_panel"), params)
+
+
+def _shared_params(panel: PanelSpec, page: PageSpec | None) -> dict[str, Any]:
+    """Parameters common to a panel's base render and its inpaint passes (model, sampling, LoRA)."""
     params: dict[str, Any] = {
-        "PROMPT": panel.build_prompt(style_tags),
         "SEED": panel.seed,
         "STEPS": panel.steps,
         "CFG": panel.cfg,
-        "WIDTH": panel.width,
-        "HEIGHT": panel.height,
-        "OUTPUT_PREFIX": panel.panel_id,
     }
 
     checkpoint = panel.checkpoint or (page.checkpoint if page else None)
@@ -79,23 +131,7 @@ def build_panel_workflow(
         params["LORA_CLIP_STRENGTH"] = (
             panel.lora.clip_strength if panel.lora.clip_strength is not None else panel.lora.strength
         )
-
-    if panel.character_ref is not None:
-        params["IPADAPTER_IMAGE"] = ipadapter_image or panel.character_ref.image
-        params["IPADAPTER_WEIGHT"] = panel.character_ref.weight
-        if panel.character_ref.model:
-            params["IPADAPTER_MODEL"] = panel.character_ref.model
-        if panel.character_ref.clip_vision:
-            params["CLIP_VISION_MODEL"] = panel.character_ref.clip_vision
-
-    if panel.controlnet is not None:
-        params["CONTROLNET_IMAGE"] = controlnet_image or panel.controlnet.image
-        params["CONTROLNET_MODEL"] = panel.controlnet.model
-        params["CONTROLNET_STRENGTH"] = panel.controlnet.strength
-        params["CONTROLNET_START"] = panel.controlnet.start_percent
-        params["CONTROLNET_END"] = panel.controlnet.end_percent
-
-    return render_workflow(template, params)
+    return params
 
 
 def generate_panel(
@@ -107,7 +143,11 @@ def generate_panel(
     base_dir: Path | None = None,
     on_progress: ProgressCallback | None = None,
 ) -> Image.Image:
-    """Generate one panel via ComfyUI, save its PNG to output_path, and return the PIL Image."""
+    """Generate one panel via ComfyUI, save its PNG to output_path, and return the PIL Image.
+
+    When the panel has ``inpaint`` passes, the untouched base render is also kept next to it as
+    ``<panel_id>_base.png`` so a bad pass can be compared against (or re-run from) the original.
+    """
     ip_img = ""
     if panel.character_ref is not None:
         ip_img = _resolve_input_image(panel.character_ref.image, client, base_dir)
@@ -120,10 +160,42 @@ def generate_panel(
     images = client.run_workflow(workflow, on_progress=on_progress)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_bytes(images[0].data)
-    with Image.open(io.BytesIO(images[0].data)) as opened:
+    data = images[0].data
+    if panel.inpaint:
+        output_path.with_name(f"{output_path.stem}_base.png").write_bytes(data)
+        for index, step in enumerate(panel.inpaint):
+            data = _run_inpaint_pass(
+                panel, step, index, data, client=client, page=page, base_dir=base_dir, on_progress=on_progress
+            )
+
+    output_path.write_bytes(data)
+    with Image.open(io.BytesIO(data)) as opened:
         rgb: Image.Image = opened.convert("RGB")
         return rgb
+
+
+def _run_inpaint_pass(  # noqa: PLR0913 - keyword-only context mirrors generate_panel
+    panel: PanelSpec,
+    step: InpaintSpec,
+    index: int,
+    image_data: bytes,
+    *,
+    client: ComfyUIClient,
+    page: PageSpec | None,
+    base_dir: Path | None,
+    on_progress: ProgressCallback | None,
+) -> bytes:
+    """Upload the current panel with the pass's mask as transparency, repaint it, and return the new PNG bytes."""
+    with Image.open(io.BytesIO(image_data)) as opened:
+        current = opened.convert("RGB")
+    masked = build_inpaint_input(current, build_mask(step, current.size, base_dir))
+    with tempfile.TemporaryDirectory(prefix="comic_gen_inpaint_") as tmp:
+        upload_path = Path(tmp) / f"{panel.panel_id}_inpaint{index + 1}_input.png"
+        masked.save(upload_path, format="PNG")
+        uploaded = client.upload_image(upload_path)
+    workflow = build_inpaint_workflow(panel, step, page=page, inpaint_image=uploaded, index=index)
+    images = client.run_workflow(workflow, on_progress=on_progress)
+    return images[0].data
 
 
 def generate_comic_page(
@@ -192,7 +264,13 @@ def main(argv: list[str] | None = None) -> int:
         spec = PageSpec.from_json_file(spec_path)
 
         if args.dry_run:
-            workflows = {p.panel_id: build_panel_workflow(p, page=spec) for p in spec.panels}
+            workflows: dict[str, Any] = {}
+            for panel in spec.panels:
+                workflows[panel.panel_id] = build_panel_workflow(panel, page=spec)
+                for i, step in enumerate(panel.inpaint):
+                    workflows[f"{panel.panel_id}:inpaint{i + 1}"] = build_inpaint_workflow(
+                        panel, step, page=spec, inpaint_image="<panel with mask>", index=i
+                    )
             print(json.dumps(workflows, indent=2))
             return 0
 

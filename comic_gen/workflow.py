@@ -45,6 +45,9 @@ DEFAULT_WORKFLOW_PARAMS: dict[str, Any] = {
     "CONTROLNET_START": 0.0,
     "CONTROLNET_END": 0.85,
     "OUTPUT_PREFIX": "comic_panel",
+    "INPAINT_IMAGE": "",
+    "INPAINT_DENOISE": 0.85,
+    "INPAINT_GROW": 24,
 }
 
 

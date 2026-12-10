@@ -189,6 +189,23 @@ python generate_page.py page_spec.example.json \
 
 ---
 
+### Fixing details with inpaint passes
+
+Text-to-image often gets small but crucial details wrong (a prop on the wrong character, an extra creature). Add `inpaint` passes to a panel: after the base render, each pass repaints only one region and pastes it back.
+
+```json
+"inpaint": [
+  { "region": [0.25, 0.78, 0.47, 1.0], "tags": ["no humans", "panther paw wearing a fluffy white cat slipper"], "denoise": 1.0 },
+  { "mask": "masks/panel_04_head.png", "tags": ["anger vein"], "denoise": 0.6, "grow": 8, "seed": 7 }
+]
+```
+
+- `region` is `[x0, y0, x1, y1]` as fractions of the panel; or give `mask`, an image whose white pixels are repainted (path relative to the spec).
+- `tags` describe only what belongs **inside** the region (page `style_tags` are prepended). Leave out background words like `cobblestones` when adding an object, or the model just paints more background.
+- `denoise`: `1.0` to add/replace an object, `0.5–0.8` to adjust what's there. `grow` (px) expands the mask for blending.
+- The untouched render is kept as `<panel_id>_base.png`. `--dry-run` lists each pass as `<panel_id>:inpaintN`.
+- Passes don't use `character_ref`; repeat the character's appearance tags.
+
 ## 6. Claude Desktop MCP Configuration
 
 Add the following entry to your `claude_desktop_config.json`:

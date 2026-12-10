@@ -122,6 +122,71 @@ class ControlNetSpec:
 
 
 @dataclass(frozen=True)
+class InpaintSpec:
+    """A second pass that repaints one region of a generated panel (e.g. fix a prop or add a detail).
+
+    Give exactly one of ``region`` (fractions ``[x0, y0, x1, y1]`` of the panel, 0..1) or ``mask``
+    (path to an image whose white pixels are repainted). ``tags`` describe only what should appear
+    inside the region; page ``style_tags`` are prepended automatically.
+    """
+
+    tags: tuple[str, ...]
+    region: tuple[float, float, float, float] | None = None
+    mask: str | None = None
+    denoise: float = 0.85
+    grow: int = 24
+    seed: int | None = None
+
+    def build_prompt(self, style_tags: tuple[str, ...] = ()) -> str:
+        """Combine page style tags with this pass's tags."""
+        return ", ".join(t.strip() for t in (*style_tags, *self.tags) if t.strip())
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, Any], *, context: str = "inpaint") -> InpaintSpec:
+        """Parse and validate an inpaint pass."""
+        tags = _parse_tags(raw.get("tags", []), context=context)
+        if not tags:
+            raise ValueError(f"{context}: 'tags' must describe what to paint in the region.")
+        region = _parse_region(raw["region"], context=context) if raw.get("region") is not None else None
+        mask = str(raw["mask"]).strip() if raw.get("mask") else None
+        if (region is None) == (mask is None):
+            raise ValueError(f"{context}: give exactly one of 'region' or 'mask'.")
+        denoise = float(raw.get("denoise", 0.85))
+        if not 0.0 < denoise <= 1.0:
+            raise ValueError(f"{context}: 'denoise' must be in (0, 1], got {denoise}.")
+        grow = int(raw.get("grow", 24))
+        if grow < 0:
+            raise ValueError(f"{context}: 'grow' must be >= 0, got {grow}.")
+        return cls(
+            tags=tags,
+            region=region,
+            mask=mask,
+            denoise=denoise,
+            grow=grow,
+            seed=int(raw["seed"]) if raw.get("seed") is not None else None,
+        )
+
+
+def _parse_tags(raw_tags: Any, *, context: str) -> tuple[str, ...]:
+    """Accept tags as a list of strings or one comma-separated string."""
+    if isinstance(raw_tags, str):
+        return tuple(t.strip() for t in raw_tags.split(",") if t.strip())
+    if isinstance(raw_tags, list):
+        return tuple(str(t).strip() for t in raw_tags if str(t).strip())
+    raise ValueError(f"{context}: 'tags' must be a list of strings or comma-separated string.")
+
+
+def _parse_region(raw: Any, *, context: str) -> tuple[float, float, float, float]:
+    """Validate a fractional [x0, y0, x1, y1] box."""
+    if not isinstance(raw, list | tuple) or len(raw) != 4:
+        raise ValueError(f"{context}: 'region' must be [x0, y0, x1, y1] fractions of the panel.")
+    x0, y0, x1, y1 = (float(v) for v in raw)
+    if not (0.0 <= x0 < x1 <= 1.0 and 0.0 <= y0 < y1 <= 1.0):
+        raise ValueError(f"{context}: 'region' needs 0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1, got {list(raw)}.")
+    return (x0, y0, x1, y1)
+
+
+@dataclass(frozen=True)
 class PanelSpec:
     """Specification for generating a single comic panel."""
 
@@ -140,6 +205,7 @@ class PanelSpec:
     lora: LoraSpec | None = None
     character_ref: CharacterRefSpec | None = None
     controlnet: ControlNetSpec | None = None
+    inpaint: tuple[InpaintSpec, ...] = ()
     dialogue: tuple[DialogueItem, ...] = ()
 
     def build_prompt(self, style_tags: tuple[str, ...] = ()) -> str:
@@ -153,13 +219,7 @@ class PanelSpec:
     def from_dict(cls, raw: Mapping[str, Any], *, index: int = 0) -> PanelSpec:
         """Parse and validate a panel specification."""
         panel_id = str(raw.get("id", f"panel_{index + 1:02d}")).strip() or f"panel_{index + 1:02d}"
-        raw_tags = raw.get("tags", [])
-        if isinstance(raw_tags, str):
-            tags = tuple(t.strip() for t in raw_tags.split(",") if t.strip())
-        elif isinstance(raw_tags, list):
-            tags = tuple(str(t).strip() for t in raw_tags if str(t).strip())
-        else:
-            raise ValueError(f"Panel '{panel_id}': 'tags' must be a list of strings or comma-separated string.")
+        tags = _parse_tags(raw.get("tags", []), context=f"Panel '{panel_id}'")
 
         shot = str(raw.get("shot", "")).strip()
         if not tags and not shot:
@@ -181,6 +241,13 @@ class PanelSpec:
         lora = LoraSpec.from_dict(raw["lora"]) if raw.get("lora") else None
         char_ref = CharacterRefSpec.from_dict(raw["character_ref"]) if raw.get("character_ref") else None
         controlnet = ControlNetSpec.from_dict(raw["controlnet"]) if raw.get("controlnet") else None
+        inpaint_raw = raw.get("inpaint", [])
+        if not isinstance(inpaint_raw, list):
+            raise ValueError(f"Panel '{panel_id}': 'inpaint' must be a list of inpaint passes.")
+        inpaint = tuple(
+            InpaintSpec.from_dict(item, context=f"Panel '{panel_id}' inpaint[{i}]")
+            for i, item in enumerate(inpaint_raw)
+        )
 
         return cls(
             panel_id=panel_id,
@@ -198,6 +265,7 @@ class PanelSpec:
             lora=lora,
             character_ref=char_ref,
             controlnet=controlnet,
+            inpaint=inpaint,
             dialogue=dialogue,
         )
 
