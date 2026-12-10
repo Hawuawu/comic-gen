@@ -32,8 +32,8 @@ page_spec.json ──(CLI)────────▶ generate_page.py ──▶
 
 ## 1. Install ComfyUI (RTX 4090)
 
-1. Install **Python 3.11+** and **Git**.
-2. Clone ComfyUI and install PyTorch with CUDA:
+1. Install **Python 3.12–3.14** (ComfyUI's supported range) and **Git**.
+2. Clone ComfyUI and install PyTorch with CUDA. ComfyUI requires a **cu130 or newer** PyTorch build on RTX 20-series and later GPUs — check [`docs/installation.md`](https://github.com/comfyanonymous/ComfyUI/blob/master/docs/installation.md) for the current index URL:
    ```bash
    git clone https://github.com/comfyanonymous/ComfyUI.git
    cd ComfyUI
@@ -43,9 +43,19 @@ page_spec.json ──(CLI)────────▶ generate_page.py ──▶
    # Windows (PowerShell):
    # .venv\Scripts\Activate.ps1
 
-   pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu124
+   pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu130
    pip install -r requirements.txt
+   python -c "import torch; print(torch.__version__, torch.cuda.is_available())"   # expect: True
    ```
+
+   > **No `python3-venv` / no sudo?** Fresh Ubuntu (incl. WSL2 Ubuntu 26.04) ships without `ensurepip`, so `python -m venv` fails. Either run `sudo apt update && sudo apt install -y python3-venv`, or use [uv](https://docs.astral.sh/uv/), which installs to `~/.local/bin` without root:
+   > ```bash
+   > curl -LsSf https://astral.sh/uv/install.sh | sh
+   > uv venv .venv
+   > uv pip install --python .venv/bin/python torch torchvision torchaudio \
+   >   --index-url https://download.pytorch.org/whl/cu130 --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match
+   > uv pip install --python .venv/bin/python -r requirements.txt
+   > ```
 3. Start ComfyUI on localhost:
    ```bash
    python main.py --listen 127.0.0.1 --port 8188
@@ -57,13 +67,31 @@ page_spec.json ──(CLI)────────▶ generate_page.py ──▶
 
 ## 2. Recommended Checkpoints (Illustrious-XL / NoobAI-XL)
 
-These SDXL-architecture anime/comic checkpoints run fast at native 1MP resolutions (`832x1216`, `1344x768`, `1024x1024`) on an RTX 4090 and respond well to Danbooru-style tags with `CLIP skip = -2`, `Euler a`, `25–30 steps`, `CFG 5.5–7.0`:
+The bundled workflows target **SDXL-architecture** checkpoints. Illustrious-XL, NoobAI-XL and their fine-tunes respond well to Danbooru-style tags with `CLIP skip = -2`, `Euler a`, `25–30 steps`, `CFG 5.5–7.0` at native ~1MP sizes (`832x1216`, `1344x768`, `1024x1024`). On an RTX 4090 a 28-step 1MP panel takes roughly 15–20 s; a 16 GB laptop 4090 handles them comfortably.
 
-- **Illustrious-XL v0.1 / v1.0** (`illustriousXL_v01.safetensors`) — strong base for comic/anime lineart and broad LoRA compatibility.
-- **NoobAI-XL (EPS / V-Pred)** (`noobaiXLNAIXL_epsilonPred11.safetensors`) — sharper character consistency and composition control; for V-Pred builds, enable ModelSamplingDiscrete `v_prediction` in a custom workflow.
-- **WAI-NSFW-illustrious / Hassaku XL (Illustrious)** — popular fine-tunes if you want cleaner cel-shaded comic rendering out of the box.
+- **Community fine-tunes (recommended for comics)** — actively maintained Illustrious/NoobAI mixes give cleaner, more finished rendering than the base models out of the box. Tested with this repo: **JANKU (Illustrious + NoobAI + RouWei) v7.77** (`janku_v7777.safetensors`, ~6.5 GB). Other well-maintained options: *Cat Tower (ChenkinNoob)*, *WAI-illustrious* family.
+- **Illustrious-XL (official base)** — best base for training or stacking LoRAs. The Civitai page only lists v0.1; newer official releases are announced at [illustrious-xl.ai](https://www.illustrious-xl.ai/).
+- **NoobAI-XL (EPS / V-Pred)** — knows more niche franchise/character tags; for V-Pred builds, enable ModelSamplingDiscrete `v_prediction` in a custom workflow.
 
-Download checkpoints from Civitai or Hugging Face (`.safetensors` only; never load untrusted `.ckpt`/pickle files).
+Because these models were trained on Danbooru tags, many franchise races/characters work with tags alone (e.g. `night elf (warcraft)`); add a matching **Illustrious-base LoRA** only where tags fall short. Pony and SD 1.5 LoRAs are not compatible.
+
+> **Not supported by the bundled workflows:** non-SDXL architectures (DiT-based models such as Illustrious Z, Anima, Flux-class, Krea). They need their own workflow JSON.
+
+### Downloading from Civitai without a browser
+
+Create an API key at **Civitai → Settings → API Keys**, then look up the file via the public API and download with the key in a header (never in the URL or shell history if you can avoid it):
+
+```bash
+mkdir -p ~/.config/civitai && (umask 077; read -rs -p "Civitai API key: " k; printf '%s' "$k" > ~/.config/civitai/token)
+# Find a version's download URL + SHA256:
+curl -s https://civitai.com/api/v1/model-versions/<versionId> | python3 -c \
+  'import json,sys; f=[x for x in json.load(sys.stdin)["files"] if x.get("primary")][0]; print(f["downloadUrl"], f["hashes"]["SHA256"])'
+curl -fL -H "Authorization: Bearer $(cat ~/.config/civitai/token)" \
+  -o ~/ComfyUI/models/checkpoints/<name>.safetensors '<downloadUrl>'
+sha256sum ~/ComfyUI/models/checkpoints/<name>.safetensors   # compare with the API hash
+```
+
+Download `.safetensors` only; never load untrusted `.ckpt`/pickle files.
 
 ---
 
@@ -93,8 +121,8 @@ Place downloaded `.safetensors` files in the matching `ComfyUI/models/` subdirec
 ```text
 ComfyUI/models/
 ├── checkpoints/
-│   ├── illustriousXL_v01.safetensors
-│   └── noobaiXLNAIXL_epsilonPred11.safetensors
+│   ├── janku_v7777.safetensors                    # or any Illustrious/NoobAI SDXL checkpoint
+│   └── illustriousXL_v01.safetensors
 ├── loras/
 │   └── comic_ink_xl.safetensors                  # optional style / character LoRAs
 ├── clip_vision/
@@ -113,7 +141,7 @@ ComfyUI/models/
 ```bash
 git clone https://github.com/Hawuawu/comic-gen.git
 cd comic-gen
-python3 -m venv .venv              # Ubuntu/WSL: sudo apt install -y python3-venv if missing
+python3 -m venv .venv              # or `uv venv .venv` if python3-venv is missing (see §1)
 source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```

@@ -81,6 +81,9 @@ Full working example: [`page_spec.example.json`](page_spec.example.json).
 - **Match panel `width` x `height` to its layout cell aspect ratio** (using native ~1MP SDXL buckets: `1344x768` for wide banners, `832x1216` or `832x1024` for tall panels, `1024x1024` for square cells). `assemble_page()` center-crops with `ImageOps.fit`, so mismatched aspect ratios will crop subjects.
 - **Keep characters consistent** by repeating exact appearance tags (`short black hair`, `yellow rain jacket`) in every panel and attaching `character_ref` (`weight` `0.55–0.70`) once you have a reference image.
 - **Use `controlnet` only when you have a real OpenPose or lineart guide image** on disk (relative to the spec file or absolute) or already inside `ComfyUI/input/`. Do not invent guide filenames that do not exist.
+- **Prefer built-in Danbooru tags over LoRAs for franchise subjects** (e.g. `night elf (warcraft)`, `purple skin`, `long pointy ears`); Illustrious/NoobAI already know many of them. Only reach for a LoRA (Illustrious base; Pony/SD 1.5 LoRAs are incompatible) when tags fall short, and include its trigger word in `tags`.
+- **One LoRA per panel**: the workflows have a single `LoraLoader` slot. In multi-character panels, apply the LoRA for the subject tags can't capture and lower its `strength` (~0.6) so it doesn't bleed onto the other character.
+- **Check which checkpoints are actually installed** (`ComfyUI/models/checkpoints/`) before writing `"checkpoint"`; don't assume the example's `illustriousXL_v01.safetensors` exists.
 - **Never bake dialogue into the image prompt.** Keep `"text"` in `negative_prompt` and put all spoken lines, thoughts, and narration in `panel.dialogue` so Pillow renders crisp, readable lettering.
 
 ### Dialogue & lettering rules
