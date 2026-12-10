@@ -1,0 +1,71 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "comic-gen"
+version = "0.1.0"
+description = "Local AI comic-page generation pipeline for ComfyUI (SDXL/Illustrious) with CLI and MCP server"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27,<1",
+    "websocket-client>=1.8,<2",
+    "Pillow>=10.4,<12",
+    "mcp>=1.2,<2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=6",
+    "ruff>=0.11",
+    "mypy>=1.15",
+]
+
+[project.scripts]
+comic-gen-page = "generate_page:main"
+comic-gen-client = "comfy_client:main"
+comic-gen-mcp = "mcp_server:main"
+
+[tool.setuptools]
+py-modules = ["comfy_client", "generate_page", "mcp_server"]
+
+[tool.setuptools.packages.find]
+include = ["comic_gen*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C90", "PLR", "SIM", "RET", "PIE", "D", "ANN"]
+ignore = ["S101", "D105", "D107", "PLR2004", "ANN401"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 6
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "D", "ANN", "PLR"]
+"scripts/*" = ["D", "ANN"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+files = ["comic_gen", "comfy_client.py", "generate_page.py", "mcp_server.py"]
+
+[[tool.mypy.overrides]]
+module = ["websocket", "websocket.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--cov=comic_gen --cov=comfy_client --cov=generate_page --cov=mcp_server --cov-report=term-missing --cov-fail-under=90"

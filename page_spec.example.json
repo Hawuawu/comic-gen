@@ -1,0 +1,163 @@
+{
+  "title": "Rain Over Neo-Kowloon — Page 1",
+  "checkpoint": "illustriousXL_v01.safetensors",
+  "negative_prompt": "lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, blurry",
+  "style_tags": [
+    "masterpiece",
+    "best quality",
+    "anime coloring",
+    "comic style",
+    "clean lineart"
+  ],
+  "font": null,
+  "font_size": 28,
+  "layout": {
+    "rows": [
+      [0],
+      [1, 2],
+      [3]
+    ],
+    "page_width": 1600,
+    "page_height": 2200,
+    "gutter": 24,
+    "margin": 40,
+    "border_width": 4,
+    "background_color": "#FFFFFF",
+    "border_color": "#111111"
+  },
+  "panels": [
+    {
+      "id": "panel_01",
+      "tags": [
+        "1girl",
+        "short black hair",
+        "yellow rain jacket",
+        "rooftop",
+        "cyberpunk city",
+        "neon signs",
+        "rain",
+        "night"
+      ],
+      "shot": "wide establishing shot from above, dramatic backlighting",
+      "seed": 1001,
+      "steps": 28,
+      "cfg": 6.5,
+      "width": 1344,
+      "height": 768,
+      "dialogue": [
+        {
+          "type": "caption",
+          "text": "NEO-KOWLOON, SECTOR 9 — 02:14 AM.",
+          "position": "top-left"
+        },
+        {
+          "type": "speech",
+          "speaker": "Akira",
+          "text": "He's ten minutes late. In this rain.",
+          "position": "bottom-right"
+        }
+      ]
+    },
+    {
+      "id": "panel_02",
+      "tags": [
+        "1girl",
+        "short black hair",
+        "yellow rain jacket",
+        "close-up",
+        "raindrops on face",
+        "determined expression",
+        "neon reflection"
+      ],
+      "shot": "tight close-up portrait, shallow depth of field",
+      "seed": 1002,
+      "steps": 28,
+      "cfg": 6.5,
+      "width": 832,
+      "height": 1024,
+      "character_ref": {
+        "image": "akira_ref.png",
+        "weight": 0.65
+      },
+      "dialogue": [
+        {
+          "type": "thought",
+          "text": "If the courier didn't make it past the bridge...",
+          "position": "top-left"
+        }
+      ]
+    },
+    {
+      "id": "panel_03",
+      "tags": [
+        "1boy",
+        "hoodie",
+        "holding glowing data drive",
+        "running",
+        "wet alleyway",
+        "motion blur",
+        "night"
+      ],
+      "shot": "dynamic low-angle action shot",
+      "seed": 1003,
+      "steps": 30,
+      "cfg": 6.5,
+      "width": 832,
+      "height": 1024,
+      "lora": {
+        "name": "comic_ink_xl.safetensors",
+        "strength": 0.7
+      },
+      "controlnet": {
+        "image": "pose_running_openpose.png",
+        "model": "controlnet-openpose-sdxl.safetensors",
+        "strength": 0.75,
+        "start_percent": 0.0,
+        "end_percent": 0.85
+      },
+      "dialogue": [
+        {
+          "type": "speech",
+          "speaker": "Ren",
+          "text": "Akira! Catch!",
+          "position": "top-right"
+        }
+      ]
+    },
+    {
+      "id": "panel_04",
+      "tags": [
+        "1girl",
+        "1boy",
+        "rooftop",
+        "glowing data drive",
+        "rain",
+        "distant sirens",
+        "red and blue lights"
+      ],
+      "shot": "medium two-shot, dramatic rim lighting from police drones below",
+      "seed": 1004,
+      "steps": 28,
+      "cfg": 6.5,
+      "width": 1344,
+      "height": 768,
+      "character_ref": {
+        "image": "akira_ref.png",
+        "weight": 0.6
+      },
+      "dialogue": [
+        {
+          "type": "speech",
+          "speaker": "Akira",
+          "text": "Too loud. We move across the roofs.",
+          "position": "top-left"
+        },
+        {
+          "type": "caption",
+          "text": "TO BE CONTINUED...",
+          "position": "bottom-right"
+        }
+      ]
+    }
+  ]
+}
