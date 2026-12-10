@@ -22,6 +22,11 @@ def _mock_client_factory(side_effects: list[object]):
     return lambda: mock_client
 
 
+def _tool_payload(result: object) -> dict[str, object]:
+    content = getattr(result, "content", result)
+    return json.loads(content[0].text)
+
+
 def test_mcp_server_registers_both_tools(tmp_path):
     server = mcp_server.create_server(default_output_dir=tmp_path)
     tools = asyncio.run(server.list_tools())
@@ -40,9 +45,7 @@ def test_mcp_generate_panel_tool_success_and_dialogue(tmp_path):
         "seed": 99,
         "dialogue": [{"type": "speech", "speaker": "Akira", "text": "Ready.", "position": "top-left"}],
     }
-    raw_result = asyncio.run(server.call_tool("generate_panel", {"spec": spec}))
-    content = raw_result[0] if isinstance(raw_result, tuple) else raw_result
-    payload = json.loads(content[0].text)
+    payload = _tool_payload(asyncio.run(server.call_tool("generate_panel", {"spec": spec})))
 
     assert payload["ok"] is True
     assert payload["panel_id"] == "hero_shot"
@@ -67,9 +70,9 @@ def test_mcp_generate_page_tool_success(tmp_path):
             {"id": "p2", "tags": ["1boy"]},
         ],
     }
-    raw_result = asyncio.run(server.call_tool("generate_page", {"spec": spec, "output_dir": str(tmp_path / "pg")}))
-    content = raw_result[0] if isinstance(raw_result, tuple) else raw_result
-    payload = json.loads(content[0].text)
+    payload = _tool_payload(
+        asyncio.run(server.call_tool("generate_page", {"spec": spec, "output_dir": str(tmp_path / "pg")}))
+    )
 
     assert payload["ok"] is True
     assert payload["panel_count"] == 2
@@ -80,9 +83,7 @@ def test_mcp_tools_return_structured_error_when_comfyui_unreachable(tmp_path):
     factory = _mock_client_factory([ComfyUIConnectionError("Cannot reach ComfyUI at http://127.0.0.1:8188")])
     server = mcp_server.create_server(client_factory=factory, default_output_dir=tmp_path)
 
-    raw_result = asyncio.run(server.call_tool("generate_panel", {"spec": {"tags": ["1girl"]}}))
-    content = raw_result[0] if isinstance(raw_result, tuple) else raw_result
-    payload = json.loads(content[0].text)
+    payload = _tool_payload(asyncio.run(server.call_tool("generate_panel", {"spec": {"tags": ["1girl"]}})))
 
     assert payload["ok"] is False
-    assert "Cannot reach ComfyUI" in payload["error"]
+    assert "Cannot reach ComfyUI" in str(payload["error"])

@@ -107,7 +107,7 @@ When driving the pipeline from Claude Desktop via `mcp_server.py`:
 
 - `comfy_client.py` — ComfyUI HTTP + WebSocket client (`POST /prompt`, `/ws`, `/history`, `/view`, `/upload/image`) and CLI.
 - `generate_page.py` — Page generation orchestrator and CLI (`--dry-run`, `--font`, `--output-dir`).
-- `mcp_server.py` — `FastMCP` stdio server exposing `generate_panel` and `generate_page`.
+- `mcp_server.py` — `MCPServer` stdio server exposing `generate_panel` and `generate_page`.
 - `comic_gen/models.py` — Typed frozen dataclasses (`DialogueItem`, `LoraSpec`, `CharacterRefSpec`, `ControlNetSpec`, `PanelSpec`, `LayoutSpec`, `PageSpec`) with `.from_dict()` validation.
 - `comic_gen/workflow.py` — Loads `workflows/*.json`, fills `{{PLACEHOLDER}}` tokens (preserving numeric types on exact matches), and prunes/rewires disabled `LoraLoader` and `IPAdapterApply` nodes.
 - `comic_gen/layout.py` — Computes grid rects and assembles bordered comic pages with Pillow.

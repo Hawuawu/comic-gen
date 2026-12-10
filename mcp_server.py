@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
 from comfy_client import ComfyUIClient, ComfyUIConfig, ComfyUIError
 from comic_gen.bubbles import render_dialogue
@@ -103,12 +103,12 @@ def create_server(
     *,
     client_factory: ClientFactory | None = None,
     default_output_dir: str | Path | None = None,
-) -> FastMCP:
-    """Create and configure the comic-gen FastMCP server instance."""
+) -> MCPServer:
+    """Create and configure the comic-gen MCPServer instance."""
     factory = client_factory or _default_client_factory
     fallback_out = Path(default_output_dir).expanduser().resolve() if default_output_dir else _default_output_dir()
 
-    server = FastMCP(
+    server = MCPServer(
         name="comic-gen",
         instructions=(
             "Local AI comic-page generation pipeline backed by ComfyUI (SDXL/Illustrious). "
