@@ -31,7 +31,7 @@ def test_render_txt2img_prunes_disabled_lora_and_ipadapter():
     assert "7" not in rendered  # IPAdapterModelLoader removed
     assert "8" not in rendered  # CLIPVisionLoader removed
     assert "9" not in rendered  # LoadImage removed
-    assert "10" not in rendered  # IPAdapterApply removed
+    assert "10" not in rendered  # IPAdapterAdvanced removed
     assert rendered["3"]["inputs"]["clip"] == ["1", 1]
     assert rendered["11"]["inputs"]["model"] == ["1", 0]
     assert rendered["11"]["inputs"]["seed"] == 1234

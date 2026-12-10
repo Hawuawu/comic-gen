@@ -102,13 +102,17 @@ Install into `ComfyUI/custom_nodes/` (either via [ComfyUI-Manager](https://githu
 ```bash
 cd ComfyUI/custom_nodes
 
-# Character consistency via IPAdapter (provides IPAdapterModelLoader, IPAdapterApply)
+# Character consistency via IPAdapter (provides IPAdapterModelLoader, IPAdapterAdvanced)
 git clone https://github.com/cubiq/ComfyUI_IPAdapter_plus.git
 
 # Optional preprocessors for generating lineart / OpenPose ControlNet guides
 git clone https://github.com/Fannovel16/comfyui_controlnet_aux.git
 pip install -r comfyui_controlnet_aux/requirements.txt
 ```
+
+> **Which IP-Adapter?** For Illustrious/NoobAI checkpoints (the recommended ones) use **NOOB-IPA-MARK1** with the **CLIP-ViT-bigG** encoder — these are the defaults. The generic SDXL `ip-adapter-plus_sdxl_vit-h` + ViT-H pair "fries" these models (neon, posterized colors) even at weight 0.2–0.35. If you use a base-SDXL checkpoint instead, set `character_ref.model` / `character_ref.clip_vision` per panel. Good `character_ref.weight` range with NOOB-IPA: **0.5–0.7** (higher starts copying the reference's pose and background).
+>
+> IPAdapter applies to the whole panel, so a `character_ref` keeps **one** character consistent; in two-character panels it bleeds the reference onto both.
 
 > Note: Panels without `lora` or `character_ref` automatically have those nodes pruned from the submitted graph, so basic txt2img panels work even before you install IPAdapter.
 
@@ -126,9 +130,9 @@ ComfyUI/models/
 ├── loras/
 │   └── comic_ink_xl.safetensors                  # optional style / character LoRAs
 ├── clip_vision/
-│   └── CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors
+│   └── CLIP-ViT-bigG-14-laion2B-39B-b160k.safetensors   # h94/IP-Adapter sdxl_models/image_encoder/model.safetensors, renamed
 ├── ipadapter/
-│   └── ip-adapter-plus_sdxl_vit-h.safetensors    # from h94/IP-Adapter (sdxl_models)
+│   └── noob_ipa_mark1.safetensors                       # NOOB-IPA-MARK1 (Civitai model 1000401, by the NoobAI team)
 └── controlnet/
     ├── controlnet-openpose-sdxl.safetensors      # e.g. xinsir/controlnet-openpose-sdxl-1.0
     └── controlnet-lineart-sdxl.safetensors       # e.g. xinsir/controlnet-union-sdxl-1.0

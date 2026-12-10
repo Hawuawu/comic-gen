@@ -90,18 +90,18 @@
     }
   },
   "10": {
-    "class_type": "IPAdapterApply",
+    "class_type": "IPAdapterAdvanced",
     "inputs": {
-      "ipadapter": ["7", 0],
-      "clip_vision": ["8", 0],
-      "image": ["9", 0],
       "model": ["2", 0],
+      "ipadapter": ["7", 0],
+      "image": ["9", 0],
+      "clip_vision": ["8", 0],
       "weight": "{{IPADAPTER_WEIGHT}}",
-      "noise": 0.0,
-      "weight_type": "original",
+      "weight_type": "linear",
+      "combine_embeds": "concat",
       "start_at": 0.0,
       "end_at": 1.0,
-      "unfold_batch": false
+      "embeds_scaling": "V only"
     },
     "_meta": {
       "title": "Apply IPAdapter Character Reference (optional)"

@@ -33,8 +33,10 @@ DEFAULT_WORKFLOW_PARAMS: dict[str, Any] = {
     "LORA_NAME": "",
     "LORA_STRENGTH": 0.8,
     "LORA_CLIP_STRENGTH": 0.8,
-    "IPADAPTER_MODEL": "ip-adapter-plus_sdxl_vit-h.safetensors",
-    "CLIP_VISION_MODEL": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+    # NoobAI's IP-Adapter: the generic SDXL ip-adapter-plus (ViT-H) over-saturates ("fries")
+    # Illustrious/NoobAI checkpoints even at weight ~0.3. Override per panel via character_ref.model.
+    "IPADAPTER_MODEL": "noob_ipa_mark1.safetensors",
+    "CLIP_VISION_MODEL": "CLIP-ViT-bigG-14-laion2B-39B-b160k.safetensors",
     "IPADAPTER_IMAGE": "",
     "IPADAPTER_WEIGHT": 0.65,
     "CONTROLNET_MODEL": "controlnet-openpose-sdxl.safetensors",
@@ -119,11 +121,15 @@ def _prune_disabled_loras(workflow: dict[str, Any]) -> None:
         workflow.pop(node_id, None)
 
 
+# IPAdapter_plus v2 replaced the legacy "IPAdapterApply" node with "IPAdapterAdvanced"; prune either.
+_IPADAPTER_APPLY_NODES: frozenset[str] = frozenset({"IPAdapterAdvanced", "IPAdapterApply"})
+
+
 def _prune_disabled_ipadapters(workflow: dict[str, Any]) -> None:
-    """Bypass and remove IPAdapterApply and its loader nodes when no image is given."""
+    """Bypass and remove the IPAdapter apply node and its loader nodes when no image is given."""
     to_remove: set[str] = set()
     for node_id, node in list(workflow.items()):
-        if node.get("class_type") != "IPAdapterApply":
+        if node.get("class_type") not in _IPADAPTER_APPLY_NODES:
             continue
         inputs = node.get("inputs", {})
         weight = float(inputs.get("weight", 0.0))
